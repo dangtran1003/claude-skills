@@ -141,9 +141,12 @@ def find(env, a):
     projects = [p.strip() for p in env.get("TICKET_SEARCH_PROJECTS", env.get("BUG_PROJECT", "")).split(",") if p.strip()]
     signals = {}  # key -> nguồn
 
+    known = set(projects) | alt_projects | {p.strip() for p in env.get("TICKET_KEY_PROJECTS", "").split(",") if p.strip()}
+
     def note(text, src):
         for k in KEY_RE.findall(text or ""):
-            signals.setdefault(k, set()).add(src)
+            if not known or k.split("-")[0] in known:  # bỏ chuỗi giống key như tên policy SSD-4000
+                signals.setdefault(k, set()).add(src)
 
     mrs = []
     for ref in a.mr or []:
