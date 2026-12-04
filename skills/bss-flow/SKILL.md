@@ -2,10 +2,12 @@
 name: bss-flow
 description: >
   Luồng chuẩn từ dấu hiệu lỗi đến MR đã có tài liệu cho BSS portal — observability → định vị code →
-  verify → fix → MR → wiki/BDR/KB → xác minh sau deploy. Dùng khi user đưa một trace SigNoz, một issue
+  verify → test matrix + TDD → fix → MR → wiki/BDR/KB → xác minh sau deploy → test staging → push
+  test case/cycle Zephyr. Dùng khi user đưa một trace SigNoz, một issue
   Sentry, một ticket ISD, một alert, hoặc chỉ mô tả triệu chứng ("VM không có SG", "API trả 500",
   "khách báo mất firewall rule") và muốn đi tới tận cùng chứ không chỉ đọc log. Cũng dùng khi user nói
-  "điều tra vụ này", "trace cái này xem sao", "fix rồi tạo MR luôn", "làm nốt tài liệu".
+  "điều tra vụ này", "trace cái này xem sao", "fix rồi tạo MR luôn", "làm nốt tài liệu", "viết test
+  cho fix này", "đủ case chưa", "test staging rồi đẩy testcase".
   Trigger - /bss-flow, "điều tra", "trace rồi fix".
 ---
 
@@ -13,19 +15,27 @@ description: >
 
 Skill này là **cái khung**, không phải cái thay thế. Mỗi bước gọi tiếp skill lẻ tương ứng
 (`/watcher`, `/signoz-trace`, `/grafana`, `/mr-description`, `/mr-review-doc`,
-`/issue-discovery-report`, `/isd-kb`) — các skill đó dùng riêng vẫn chạy độc lập được.
+`/issue-discovery-report`, `/isd-kb`, `/mr-ticket`, `/stg-e2e`, `/zephyr-push`) — các skill đó dùng riêng vẫn chạy độc lập được.
 
 Giá trị nằm ở **các cổng chặn (gate)** giữa các bước. Mỗi gate dưới đây sinh ra từ một lần hỏng thật.
 Bỏ gate là lặp lại đúng lỗi cũ.
 
 ```
   ISD ticket ─┐
-  Sentry     ─┼─► 1.CHỨNG CỨ ─► 2.ĐỊNH VỊ ─► 3.TRACE ─► [3 GATE] ─► 4.FIX ─► 5.LINT+TEST
-  SigNoz     ─┤                    ▲                                              │
-  Alert/mô tả ┘                    └────── chưa đủ bằng chứng thì quay lại ────────┤
-                                                                                  ▼
-              9.SAU DEPLOY ◄─ 8.TÀI LIỆU ◄─ 7.MR + DESCRIPTION ◄─ 6.ĐÚNG BRANCH ◄─┘
+  Sentry     ─┼─► 1.CHỨNG CỨ ─► 2.ĐỊNH VỊ ─► 3.TRACE ─► 4.GATE A–D ─► 5.TEST MATRIX → TDD
+  SigNoz     ─┤                    ▲                                          │  (testplan.yaml)
+  Alert/mô tả ┘                    └──── chưa đủ bằng chứng thì quay lại ─────┤
+                                                                             ▼
+        8.TÀI LIỆU ◄─ 7.TICKET + MR + DESCRIPTION ◄─ 6.LINT + TEST + ĐÚNG BRANCH ◄────┘
+            │
+            ▼
+        9.SAU DEPLOY (mọi pod/worker) ─► 10.TEST STAGING (/stg-e2e) ─► 11.PUSH ZEPHYR (/zephyr-push)
+                                               ▲                              │
+                                               └── review bắt sửa code: Round mới ┘
 ```
+
+`testplan.yaml` sinh ở bước 5 là sợi chỉ xuyên suốt: unit test phủ gì, staging chạy gì, Zephyr có
+case nào đều đọc từ một file đó — nên sửa code bao nhiêu lần cũng không đẻ thêm case trùng.
 
 ---
 
@@ -143,7 +153,30 @@ khác, cron reconcile), grep mọi writer + reader của **đúng cột đó**:
 
 ---
 
-## 5. Viết code
+## 5. Test matrix → TDD → code
+
+TDD chỉ đảm bảo code làm đúng cái test nói, không đảm bảo test nói **đủ**. Nên trước khi viết test:
+dựng test matrix theo `references/test-design.md`.
+
+1. **Rút điều kiện** từ diff (mỗi nhánh/filter mới là 1 điều kiện), từ input thật của bug, và
+   checklist cloud (platform, sở hữu/VPC khác/đã xoá, trạng thái transient, async/retry, lặp lại,
+   giới hạn, quyền, consumer khác). Ghi kỹ thuật tìm ra nó (EP/BVA/decision table/state transition).
+2. **Đối chiếu test có sẵn** trước khi viết: điều kiện đã có test → ghi tên vào matrix, không viết
+   thêm; chỉ khác input → thêm dòng `parametrize` vào test cũ. Test không trỏ tới điều kiện nào là thừa.
+3. **Red đúng lý do** → **green tối thiểu**.
+4. **Bỏ fix chạy lại** (worktree ở commit trước fix + chép test mới vào): test reject phải đỏ, test
+   happy path vẫn xanh. Lưu log `red.txt`/`green.txt` làm bằng chứng.
+5. Ghi matrix + case vào `testplan.yaml` (schema ở `/zephyr-push`), chạy
+   `zpush.py validate testplan.yaml` → không còn điều kiện nào chưa có case.
+
+**Gate F — test đúng:** assert kết quả quan sát được (trả về, exception + message, HTTP + error_code,
+row DB, tham số gọi boundary), không chỉ `assert_called`; không mock chính unit đang test; mock
+boundary bằng shape trả về thật **của từng platform**; một test một điều kiện.
+
+**Gate G — test đủ:** mọi điều kiện có test/case; coverage dòng đổi đạt ngưỡng gate của repo
+(`diff-cover`); bước bỏ-fix đã chạy.
+
+Khi viết code:
 
 - **Bám đúng scope.** Không sửa bug không liên quan, không đổi behavior kèm theo. Thấy vấn đề ngoài
   scope thì ghi lại và sinh BDR ở bước 8, đừng sửa lẫn vào MR này.
@@ -166,18 +199,32 @@ NODE_ENV=test npx jest   # THIẾU NODE_ENV=test sẽ fail giả hàng loạt
 
 Sai version black là fail lint CI dù code đúng. Luôn chạy test khi vừa resolve conflict.
 
+Xuất junit cho bước 11: `pytest <test của change> --junitxml=junit.xml`. Coverage dòng đổi:
+`pytest --cov=<pkg> --cov-report=xml && diff-cover coverage.xml --compare-branch=origin/master --fail-under=<ngưỡng>`.
+
 **Gate E — đúng branch trước mọi commit/revert/cherry-pick:**
 ```bash
 git branch --show-current
 ```
 Đã từng commit nhầm branch. Với `merge --squash` cẩn thận bị kéo commit lạ từ master vào staging.
 
-## 7. Tạo MR + description
+## 7. Ticket → MR + description
 
-Gọi `/mr-description`. Cấu trúc chuẩn:
+**Gate H — ticket trước MR.** Gọi `/mr-ticket` trước khi tạo MR (hoặc ngay khi MR vừa tạo):
+
+1. `mrt.py find` tìm key trong MR/branch/commit, MR port sang nhánh khác, ticket servicedesk nguồn,
+   ticket trùng nội dung.
+2. **Hỏi user** dùng lại ticket nào / tạo Bug mới / không cần. Không tự chọn.
+3. Tạo mới thì soạn theo mẫu (Triệu chứng / Vị trí code / Nguyên nhân / Tác động / Cách sửa) từ chứng
+   cứ bước 1–4, đưa bản nháp duyệt rồi mới `create --apply --testplan testplan.yaml`.
+4. `link <KEY> --mr ...` gắn ticket ↔ **mọi** MR port (dry-run → duyệt → `--apply`). Port thêm nhánh
+   sau thì chạy lại `link`.
+
+Rồi gọi `/mr-description` (đã có key Jira để dẫn). Cấu trúc chuẩn:
 vì sao (N bug/gap gốc) → sơ đồ data-flow → thay đổi theo mảng → API/luồng bị ảnh hưởng →
 **dual-platform OSP vs VMW** (bắt buộc nếu đụng infra/boundary) → bảng test case (mới / xoá kèm lý do /
-phủ theo rủi ro) → lưu ý review.
+phủ theo rủi ro) → lưu ý review. Bảng test lấy từ `conditions` trong `testplan.yaml`, đừng viết lại
+từ trí nhớ.
 
 Số liệu test thì đếm bằng script so set `def test_\w+` giữa `origin/master:<path>` và `<branch>:<path>`,
 đừng đếm tay.
@@ -205,6 +252,27 @@ Một fix chỉ có hiệu lực ở process đã deploy. Cùng một hàm thư�
 - Triệu chứng deploy thiếu: đường này đã fix, đường kia vẫn lỗi (sync in-process ra đúng, sync async ở
   worker chưa deploy vẫn ra sai) → dễ tưởng nhầm còn bug code. Cảnh giác rolling-deploy, pod cũ/mới lẫn lộn.
 
+## 10. Test staging — `/stg-e2e`
+
+Chỉ chạy khi bước 9 đã xác nhận staging chạy đúng commit có fix (ghi vào `E2E_COMMIT`).
+Viết test pytest từ các case `staging` trong `testplan.yaml`, mỗi hàm = 1 case × 1 platform, rồi
+chạy ra `result.json` + ảnh. Gate quan trọng nhất của domain cloud: chặn host prod, chạy đủ OSP lẫn
+VMW, assert cả trạng thái qua GET chứ không chỉ HTTP, chờ async tới trạng thái cuối, dọn dữ liệu có
+verify (chưa sạch thì lượt chạy bị đánh dirty). Chi tiết trong skill.
+
+## 11. Push test case + test cycle — `/zephyr-push`
+
+```bash
+zpush.py plan  testplan.yaml --junit junit.xml --result out/result.json   # đưa bảng cho user duyệt
+zpush.py apply testplan.yaml --junit junit.xml --result out/result.json
+```
+
+- Case khớp theo label `tc:<change>.<id>` → sửa code rồi push lại chỉ UPDATE phần đổi, không tạo mới.
+- Mỗi lượt test staging (run_id = thời điểm + commit) là một cycle `[Dev verify] Round n`; push lại
+  cùng lượt thì REUSE, chỉ bù result/ảnh thiếu.
+- Case không còn trong testplan → ORPHAN, hỏi user, không tự xoá.
+- Luôn ghi "Dev tự verify, chưa qua QC". Không bao giờ ghi là QC đã test.
+
 ---
 
 ## Checklist rút gọn
@@ -218,11 +286,18 @@ Một fix chỉ có hiệu lực ở process đã deploy. Cùng một hàm thư�
 [ ] Gate B: grep hết consumer FE + BE nếu đổi giá trị dữ liệu
 [ ] Gate C: grep hết reader nếu đổi timing/nullability
 [ ] Gate D: copy đúng format canonical nếu ghi vào cột đã có writer khác
+[ ] Test matrix đủ điều kiện (diff + bug + checklist cloud), đối chiếu test có sẵn trước khi viết
+[ ] Red đúng lý do → green; bỏ fix chạy lại thì test reject đỏ (có log)
+[ ] Gate F: assert kết quả quan sát được, mock boundary đúng shape từng platform
+[ ] Gate G: diff-cover đạt ngưỡng, `zpush.py validate` không còn FAIL
 [ ] Bám scope, comment tối đa 1 dòng
 [ ] black 22.3.0 + flake8 3.9.2 + pytest (FE: NODE_ENV=test)
 [ ] git branch --show-current trước khi commit
+[ ] /mr-ticket: đã tìm ticket, user chọn dùng lại/tạo mới, link đủ mọi MR port
 [ ] MR description đủ mục, có bảng test
 [ ] Sau deploy: mọi pod/worker chạy code đó đã lên bản mới
+[ ] /stg-e2e: đúng commit, cả OSP + VMW, dọn sạch (không dirty), ảnh + trace đủ
+[ ] /zephyr-push: `plan` cho user duyệt rồi mới `apply`; ghi "Dev verify"
 ```
 
 ## Bẫy đã gặp thật
@@ -236,3 +311,7 @@ Một fix chỉ có hiệu lực ở process đã deploy. Cùng một hàm thư�
 | Chỉ test một platform | Sai arity/param → incident |
 | Nhầm `staging-compute` là staging | Phân tích sai môi trường, phải redirect |
 | Chỉ deploy API pod, quên celery worker | Hành vi không nhất quán giữa hai đường |
+| Viết test theo trí nhớ, không có matrix | Thiếu case (vd profile đã xoá, Terraform), QC trả lại |
+| Test mock luôn hàm đang test | Xanh cả khi bỏ fix → không chứng minh gì |
+| Test UI bấm Update khi form Edit chưa nạp đủ rule cũ | Một lần Update xoá sạch rule của SG |
+| Tạo test case/cycle bằng script dùng một lần | Chạy lại sinh case trùng; mỗi lần sửa code phải dọn tay |

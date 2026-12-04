@@ -37,6 +37,9 @@ hỏng thật:
 - Grep hết consumer BE + FE khi đổi giá trị dữ liệu, hoặc đổi timing/nullability của nó
 - Copy đúng format canonical khi ghi vào cột đã có writer khác (lệch format hỏng **im lặng**)
 - Sau deploy verify mọi pod/worker chạy code đó đã lên bản mới, không chỉ API pod
+- Dựng test matrix (điều kiện cần chứng minh) trước khi viết test; bỏ fix chạy lại thì test phải đỏ
+- Tìm ticket có sẵn và hỏi trước khi tạo MR; một fix một ticket, gắn đủ mọi MR port
+- Test staging + test case Zephyr đọc chung một `testplan.yaml`, nên sửa code bao lần cũng không trùng case
 
 `CLAUDE.md.example` là bản rút gọn các quy tắc luôn-áp-dụng, copy vào `CLAUDE.md` của repo bạn.
 
@@ -59,6 +62,13 @@ hỏng thật:
 | `mr-review-doc` | Trang review cho người ngoài đọc hiểu, publish lên Confluence | `WIKI_USER`/`WIKI_PASS` |
 | `review-pr` | Trang HTML review + sơ đồ C4 cho diff hiện tại, chạy offline | — |
 | `verify-feature-code` | Đối chiếu tài liệu feature BA với code thật → gap report có mức độ | — |
+
+### Test & QC
+| Skill | Làm gì | Cần credential |
+|---|---|---|
+| `stg-e2e` | Chạy test API + UI trên staging bằng pytest, mỗi step ghi request/response/trace/ảnh → `result.json`; chặn host prod, bắt dọn dữ liệu | `E2E_TOKEN_FILE` (token tài khoản test) |
+| `mr-ticket` | Trước khi tạo MR: tìm ticket đã có (MR/branch/commit/MR port/servicedesk/trùng nội dung), hỏi dùng lại hay tạo Bug mới theo mẫu, gắn link ticket ↔ mọi MR | `JIRA_*`, `GITLAB_TOKEN` |
+| `zephyr-push` | `testplan.yaml` + junit + result → test case + test cycle Zephyr Scale (Server), có rubric; chạy lại không tạo trùng | `JIRA_USERNAME`/`JIRA_API_TOKEN` |
 
 ### Tài liệu
 | Skill | Làm gì | Cần credential |
