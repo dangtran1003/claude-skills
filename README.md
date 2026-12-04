@@ -79,6 +79,11 @@ hỏng thật:
 | `docsmith-v2` | Pipeline docs đầy đủ: intake → fetch → draft → screenshot → dịch → deploy Docusaurus | tuỳ nguồn |
 | `generate-short-video` | Video walkthrough UI ~40s có thuyết minh tiếng Việt (Playwright + gTTS + ffmpeg) | — |
 
+### Tiện ích
+| Skill | Làm gì | Cần credential |
+|---|---|---|
+| `teams-token` | Lấy access token Microsoft 365 (Graph / Teams chat / Outlook…) từ phiên Teams web của chính bạn, không cần app registration hay admin consent; token tự làm mới | đăng nhập Teams 1 lần (Playwright) |
+
 ## Dùng lẻ
 
 Mọi skill chạy độc lập được, không bắt buộc đi kèm `bss-flow`. Hai cái hay được dùng riêng nhất là
