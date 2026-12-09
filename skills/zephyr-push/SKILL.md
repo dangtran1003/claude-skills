@@ -40,7 +40,7 @@ tác ra ngoài, người khác (QC, lead) nhìn thấy.
 |---|---|---|---|
 | Test case | label `tc:<change.key>.<case id>[@platform]` | thử `key:` ghim tay, rồi trùng tên trong folder (adopt case cũ), không có → CREATE | so từng trường → UPDATE nếu khác, SKIP nếu giống |
 | Case thừa | label `change:<change.key>` mà không còn trong testplan | — | ORPHAN: **không tự xoá**, hỏi user đổi status Deprecated |
-| Test cycle | `change=<key>; run_id=<id>;` trong description, cycle nằm ở `folder_run`, tên bắt đầu `[Dev verify]` | CREATE `[Dev verify] Round <n>: <title>` | REUSE: chỉ thêm result còn thiếu |
+| Test cycle | `change=<key>; run_id=<id>;` trong description, cycle nằm ở `folder_run`, tên bắt đầu `[Dev verify]` | CREATE `[Dev verify] Round <n>: <title>` (n đếm cả cycle tạo tay link cùng Bug) | REUSE: chỉ thêm result còn thiếu |
 | Ảnh/file | tên file trong danh sách attachment hiện có | upload | bỏ qua |
 
 Hệ quả: **`id` của case trong testplan là khoá — không đổi sau lần push đầu.** Đổi tên hiển thị thì
@@ -53,7 +53,8 @@ marker phải nằm trong description.
 |---|---|---|
 | Lần đầu sau khi fix + test xong | `/mr-ticket` (đã có Bug ở bước tạo MR) → `plan` → `apply` | N case Draft link Bug, cycle Round 1 |
 | Review bắt sửa code, test lại unit + staging | cập nhật testplan nếu điều kiện đổi, chạy lại test → `apply` | case chỉ UPDATE phần đổi; cycle **Round 2** (run_id mới) |
-| `apply` đứt giữa chừng / lỡ chạy 2 lần | chạy lại y nguyên | REUSE cycle cùng run_id, chỉ bù result + ảnh thiếu |
+| `apply` đứt giữa chừng / lỡ chạy 2 lần | chạy lại y nguyên | REUSE cycle cùng run_id, chỉ bù result + ảnh thiếu (lượt chỉ có unit: run_id = `unit-<hash junit>`) |
+| Bổ sung case vào Round đang có (vd thêm case `[UI]` sau case API) | thêm case vào testplan, chạy riêng, giữ `run_id` của lượt chính trong result.json mới → `apply --result <file mới>` | CREATE case mới + thêm result vào cycle cũ; result cũ không bị ghi đè |
 | Thêm điều kiện mới (review chỉ ra case thiếu) | thêm vào `conditions` + case mới | CREATE đúng case đó |
 | Bỏ điều kiện (đổi thiết kế) | xoá khỏi testplan | ORPHAN → hỏi user |
 | Ticket cũ tạo tay chưa có label | thêm `key: BSS-Txxxx` (hoặc `keys: {osp: …, vmw: …}`) | adopt + gắn label, không tạo bản mới |
@@ -74,7 +75,8 @@ FAIL chặn `plan`/`apply`, WEAK chỉ cảnh báo:
 - Case tạo dữ liệu (`creates: true`) phải có `postcondition` → thành step cuối "Dọn dữ liệu test".
 - Change ảnh hưởng nhiều platform (`change.platforms`) thì mỗi case phải chạy đủ, hoặc ghi
   `platform_skip_reason`.
-- Case unit (`kind: unit`) phải liệt kê nodeid pytest, trạng thái lấy từ junit.
+- Case unit (`kind: unit`) phải liệt kê nodeid pytest, trạng thái lấy từ junit. Có `--junit` mà
+  nodeid không khớp testcase nào (hay gặp: thiếu `::TênClass::`, đường dẫn đổi giữa nhánh) → dừng.
 - Tên theo mẫu QC `<Tính năng> | <Khu vực> | <Hành vi>` (WEAK).
 
 Label gắn tự động theo quy ước QC: `type:*`, `platform:*`, `src:ai`, cộng `verify:dev` để phân biệt
@@ -124,5 +126,9 @@ cases:
   (`JIRA_USERNAME` + `JIRA_API_TOKEN`).
 - `Test Type` không có "Unit" → case unit dùng `test_type: Regression`, label `unit-test` tự gắn.
 - Zephyr Server không có trường postcondition → script biến nó thành step cuối.
+- Đổi tên cycle: `PUT rest/atm/1.0/testrun/<key>` luôn 500. Dùng API nội bộ
+  `GET rest/tests/1.0/testrun/<key>?fields=id,name` rồi `PUT rest/tests/1.0/testrun/<id>` body `{"id","name"}`.
+- Cycle unit-only tạo trước 09/12/2026 mang `run_id=unit-only;` (bản cũ ghi lệch với run_id dò tìm)
+  → lượt sau không REUSE được mà tạo Round mới; đúng lịch sử, không cần sửa tay.
 - Upload ảnh là multipart: `testresult/<id>/attachments`, `testresult/<id>/step/<idx>/attachments`,
   `testrun/<key>/attachments`.

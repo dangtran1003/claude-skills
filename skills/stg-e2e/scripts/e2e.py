@@ -103,6 +103,38 @@ class E2E:
             time.sleep(interval)
         raise AssertionError(f"quá {timeout}s chưa đạt {what}; lần cuối: {str(last)[:200]}")
 
+    def pw_wait(self, page, fn, timeout=120, what="FE gửi request"):
+        """Như wait_until nhưng chờ bằng page.wait_for_timeout: time.sleep chặn Playwright nhận sự kiện response."""
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            if fn():
+                self.note(f"đạt {what} sau {int(time.time() - t0)}s")
+                return True
+            page.wait_for_timeout(2000)
+        raise AssertionError(f"quá {timeout}s chưa đạt {what}")
+
+    def fe_capture(self, page, keys, store, skip=("track-service", "authorization", "balance", "monitoring", "sentry")):
+        """Ghi request ghi (khác GET) mà FE gửi, kèm X-TRACE-ID, vào `store` và step hiện tại; lọc theo chuỗi trong URL."""
+        def on(r):
+            if "/api/" not in r.url or r.request.method == "GET" or not any(k in r.url for k in keys) or any(k in r.url for k in skip):
+                return
+            def parse(text):
+                try:
+                    return redact(json.loads(text))
+                except Exception:
+                    return text[:800]
+            try:
+                body = parse(r.text())
+            except Exception:
+                body = ""
+            rec = {"at": now(), "method": f"{r.request.method} (FE)", "path": r.url.split("/api", 1)[1],
+                   "request": parse(r.request.post_data or ""), "status": r.status,
+                   "response": body, "trace_id": r.headers.get("x-trace-id", ""), "ms": 0}
+            store.append(rec)
+            if self.cur:
+                self.cur.rec["http"].append(rec)
+        page.on("response", on)
+
 
 class Api:
     """HTTP client ghi lại từng request vào step hiện tại; từ chối host ngoài allowlist."""

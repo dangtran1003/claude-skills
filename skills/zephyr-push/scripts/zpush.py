@@ -2,7 +2,7 @@
 """Đẩy test case + test cycle lên Zephyr Scale Server (rest/atm/1.0) theo testplan, chạy lại không tạo trùng."""
 import argparse
 import base64
-import datetime
+import hashlib
 import json
 import mimetypes
 import os
@@ -328,6 +328,20 @@ def junit_status(junit_path, nodeids):
     return out
 
 
+def missing_nodeids(plan, junit_path):
+    """nodeid khai trong testplan mà junit không có → khớp sai (thường thiếu tên class)."""
+    root = ET.parse(junit_path).getroot()
+    got = [f"{tc.get('classname', '')}.{tc.get('name', '')}" for tc in root.iter("testcase")]
+    miss = []
+    for c in expand(plan):
+        for nid in c.get("unit") or [] if c.get("kind") == "unit" else []:
+            path, _, rest = nid.partition("::")
+            dotted = path[:-3].replace("/", ".") + "." + rest.replace("::", ".")
+            if not any(k.endswith(dotted) or dotted.endswith(k) for k in got):
+                miss.append(f"{c['cid']}: {nid}")
+    return miss
+
+
 def build_results(plan, result, junit):
     """Gộp result.json (staging) + junit (unit) thành item theo cid."""
     by_cid = {r["case"]: r for r in (result or {}).get("results", [])}
@@ -352,12 +366,19 @@ def build_results(plan, result, junit):
     return items
 
 
-def run_description(plan, result):
+def run_id_of(result, junit):
+    """Lượt chỉ có unit lấy id theo nội dung junit để apply lại vẫn REUSE đúng cycle."""
+    if (result or {}).get("run_id"):
+        return result["run_id"]
+    return "unit-" + hashlib.sha1(Path(junit).read_bytes()).hexdigest()[:10] if junit else "unit-none"
+
+
+def run_description(plan, result, run_id):
     ch = plan["change"]
     meta = result or {}
     parts = [
         "Dev tự verify, chưa qua QC.",
-        f"change={ch['key']}; run_id={meta.get('run_id', 'unit-only')}; commit={meta.get('commit', '')}; env={meta.get('env', '')}",
+        f"change={ch['key']}; run_id={run_id}; commit={meta.get('commit', '')}; env={meta.get('env', '')}",
         "MR: " + ", ".join(ch.get("mrs", [])),
     ]
     if meta.get("dirty"):
@@ -370,6 +391,8 @@ def find_cycle(j, plan, run_id):
     mine, same = [], None
     for r in j.search("testrun", f'projectKey = {tql_str(ch["project"])} AND folder = {tql_str(ch["folder_run"])}', 500):
         if not r.get("name", "").startswith("[Dev verify]"):
+            if ch.get("bug") and r.get("issueKey") == ch["bug"]:
+                mine.append(r)  # cycle tạo tay trước khi có marker vẫn tính là một Round
             continue
         desc = r.get("description")
         if desc is None:
@@ -383,7 +406,7 @@ def find_cycle(j, plan, run_id):
 
 def plan_run(j, plan, result, junit, keys):
     items = build_results(plan, result, junit)
-    run_id = (result or {}).get("run_id") or "unit-only-" + datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M")
+    run_id = run_id_of(result, junit)
     mine, same = find_cycle(j, plan, run_id)
     if same:
         done = {i["testCaseKey"] for i in same.get("items", []) if i.get("status") not in (None, "Not Executed")}
@@ -416,7 +439,7 @@ def apply_run(j, plan, result, keys, run_plan, base_dir):
                         **({"executionDate": it["at"]} if it.get("at") else {})})
     if act == "CREATE":
         body = {"projectKey": ch["project"], "name": f"[Dev verify] Round {rnd}: {ch['title']}", "folder": ch["folder_run"],
-                "description": run_description(plan, result), "items": payload}
+                "description": run_description(plan, result, run_id), "items": payload}
         if ch.get("bug"):
             body["issueKey"] = ch["bug"]
         cycle = j.ok("POST", f"{ATM}/testrun", body)["key"]
@@ -477,6 +500,8 @@ def main():
     j = Jira(env)
     if not print_validate(plan):
         sys.exit("Rubric còn FAIL → sửa testplan trước khi plan/apply")
+    if a.junit and (miss := missing_nodeids(plan, a.junit)):
+        sys.exit("nodeid không có trong junit (thiếu tên class? khác đường dẫn?):\n  " + "\n  ".join(miss))
     result = load(a.result) if a.result else None
     base_dir = Path(a.result).resolve().parent if a.result else Path(a.testplan).resolve().parent
     rows = plan_cases(j, plan)
@@ -497,13 +522,13 @@ def main():
             mark = "+" if cid in todo else "="
             ev = len(it.get("attachments", [])) + sum(len(s.get("evidence", [])) for s in it.get("steps", []))
             print(f"  {mark} {cid:<34} {it['status']:<13} ảnh/file: {ev}")
-        bad = [cid for cid, it in items.items() if it["status"] != "Pass"]
+        bad = [cid for cid, it in todo.items() if it["status"] != "Pass"]
         if bad and not a.allow_weak_run:
             print(f"  ! {len(bad)} case không Pass: {bad} — push vẫn được nhưng cần --allow-weak-run")
     if a.cmd == "plan":
         print("\nDRY-RUN. Đưa bảng trên cho user duyệt rồi chạy lại với `apply`.")
         return
-    if run_plan and any(it["status"] != "Pass" for it in run_plan[3].values()) and not a.allow_weak_run:
+    if run_plan and any(it["status"] != "Pass" for it in run_plan[4].values()) and not a.allow_weak_run:
         sys.exit("Có case không Pass → thêm --allow-weak-run nếu thật sự muốn push")
     keys.update(apply_cases(j, rows))
     print(f"\nTest case: {', '.join(f'{k}={v}' for k, v in sorted(keys.items()))}")

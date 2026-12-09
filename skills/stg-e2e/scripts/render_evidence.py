@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Dựng ảnh PNG cho từng step có HTTP trong result.json (request/response thật + trace id) và gắn vào evidence."""
+import glob
 import html
 import json
 import os
@@ -46,7 +47,7 @@ def main(out_dir):
             pages.append((name, doc))
             s["evidence"].append(name)
     with sync_playwright() as p:
-        b = p.chromium.launch(headless=True, **({"executable_path": os.environ["E2E_CHROMIUM"]} if os.environ.get("E2E_CHROMIUM") else {}))
+        b = p.chromium.launch(headless=True, **({"executable_path": chromium()} if chromium() else {}))
         pg = b.new_page(viewport={"width": 1200, "height": 400})
         for name, doc in pages:
             pg.set_content(doc)
@@ -54,6 +55,15 @@ def main(out_dir):
         b.close()
     rf.write_text(json.dumps(r, ensure_ascii=False, indent=1))
     print(f"{len(pages)} ảnh API → {out / 'evidence'}")
+
+
+def chromium():
+    """E2E_CHROMIUM, hoặc bản chromium đã cài mới nhất khi bản Playwright cần chưa được tải."""
+    if os.environ.get("E2E_CHROMIUM"):
+        return os.environ["E2E_CHROMIUM"]
+    found = sorted(glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell"))
+                   + glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium-*/chrome-linux/chrome")))
+    return found[-1] if found else None
 
 
 if __name__ == "__main__":

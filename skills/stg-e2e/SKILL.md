@@ -89,13 +89,15 @@ Case có tạo dữ liệu thì đăng ký dọn **ngay sau khi tạo**, kèm h�
         e2e.wait_until(lambda: all_realized(api, vpc, sg, DESC), timeout=180, what="rule REALIZED")
 ```
 
-UI:
+UI: viết thành **case riêng** `[UI] …` (xem Gate 10 và `references/console-ui.md`):
 
 ```python
-    with e2e.step(2, "[UI] thêm rule HTTPS qua form Edit"):
-        page.goto(...); e2e.shot(page, "0_before")
-        ...
-        e2e.shot(page, "2_after_update")
+    with e2e.step(0, "Trang SG › Actions › Edit: thêm rule HTTPS"):
+        e2e.fe_capture(page, ["/security-group/"], cap)   # ghi request FE + X-TRACE-ID vào step
+        ...; e2e.shot(page, "0_form", full_page=False)
+        cap.clear(); page.get_by_role("button", name="Update").click()
+        e2e.pw_wait(page, lambda: cap, 120, what="FE gửi update")  # không dùng wait_until/sleep ở đây
+        e2e.shot(page, "0_after")
 ```
 
 Trạng thái: `AssertionError` trong step → **Fail**; exception khác (502, timeout mạng, fixture hỏng) →
@@ -127,6 +129,10 @@ Trạng thái: `AssertionError` trong step → **Fail**; exception khác (502, t
 9. **Bằng chứng thật.** Ảnh API do `render_evidence.py` dựng từ request/response thật script nhận
    được và ghi rõ điều đó trên ảnh; trace id lấy từ header `X-TRACE-ID`. Token/password/secret trong
    body bị che `***`. Không chế ảnh, không sửa số liệu.
+10. **Mỗi kịch bản 2 case: API và `[UI]`.** Case API chứng minh hợp đồng API + trace; case `[UI]` bấm
+    thật trên console như người dùng (form trước khi bấm, sau khi bấm, màn kết quả), kèm request FE
+    thật gửi đi. Console không đi qua code đã sửa thì case UI tạo qua API rồi kiểm kết quả trên
+    console (danh sách, Activity log). Chỉ có ảnh dựng từ API là chưa đủ bằng chứng.
 
 ## result.json (đầu ra)
 
@@ -144,7 +150,15 @@ Trạng thái: `AssertionError` trong step → **Fail**; exception khác (502, t
 
 ## Bẫy đã gặp
 
-- Chromium của Playwright không khớp version → `playwright install chromium`, hoặc trỏ
-  `E2E_CHROMIUM` tới binary có sẵn.
+- Chromium của Playwright không khớp version → `render_evidence.py` tự lấy bản đã cài mới nhất trong
+  `~/.cache/ms-playwright`; muốn chỉ định thì đặt `E2E_CHROMIUM`.
+- Chờ FE bằng `time.sleep`/`wait_until` thì `page.on("response")` không bắn → dùng `e2e.pw_wait`.
+- Chạy cả bộ mất 30+ phút → sửa xong chỉ chạy lại case hỏng (`-k`) ra thư mục out khác rồi gộp
+  `results` theo case trước khi đẩy; giữ `run_id` của lượt chính để zephyr-push REUSE cycle.
+- Vừa POWERED_ON chưa chắc đã có row disk ROOT (sync trễ) → `wait_until` row ROOT trước khi dùng.
+- Xoá VM ngay khi vCD còn reconfigure (vừa thêm disk) → "Can't power off", VM kẹt DELETING; chờ
+  task trước xong rồi mới xoá, kiểm dọn bằng GET riêng.
+- Lỗi sẵn có trên môi trường (không phải của fix) chặn một bước → ghi **Blocked** kèm trace + nguyên
+  nhân, không ghi Fail; vẫn chạy platform còn lại để tách bạch.
 - Header trace của gateway có thể khác tên; plugin đọc `X-TRACE-ID`, rồi `traceparent`.
 - Script nền chết im lặng giữa chừng → luôn kiểm lại bằng GET riêng rằng dữ liệu test đã sạch.
