@@ -117,7 +117,7 @@ def case_name(c):
 
 
 def case_steps(c):
-    steps = list(c.get(f"steps_{c['plat']}") or c["steps"]) if c["plat"] else list(c["steps"])
+    steps = list(c.get(f"steps_{c['plat']}") or c.get("steps") or []) if c["plat"] else list(c.get("steps") or [])
     if c.get("postcondition"):
         steps.append({"action": f"Dọn dữ liệu test: {c['postcondition']}", "expected": c.get("postcondition_expected", "Tài nguyên test đã xoá, môi trường về trạng thái trước khi chạy")})
     return steps
@@ -216,7 +216,7 @@ def validate(plan):
         if not c.get("covers"):
             add("FAIL", w, "case không trỏ tới điều kiện nào (covers) → case thừa hoặc thiếu traceability")
         all_steps = [s for k, v in c.items() if k == "steps" or k.startswith("steps_") for s in v]
-        if not all_steps:
+        if not all_steps and c.get("kind") != "unit":
             add("FAIL", w, "không có step")
         for s in all_steps:
             if not s.get("expected") or VAGUE.search(s["expected"]):
@@ -321,11 +321,21 @@ def junit_status(junit_path, nodeids):
         got[full] = "Fail" if bad else ("Not Executed" if skip else "Pass")
     out = []
     for nid in nodeids:
-        path, _, rest = nid.partition("::")
-        dotted = path[:-3].replace("/", ".") + "." + rest.replace("::", ".")
-        st = next((v for k, v in got.items() if k.endswith(dotted) or dotted.endswith(k)), "Not Executed")
+        dotted, rest = _nid_dotted(nid)
+        st = next((v for k, v in got.items() if _nid_match(k, dotted, rest)), "Not Executed")
         out.append((nid, st))
     return out
+
+
+def _nid_dotted(nid):
+    path, _, rest = nid.partition("::")
+    return path[:-3].replace("/", ".") + "." + rest.replace("::", "."), rest
+
+
+def _nid_match(full, dotted, rest):
+    cls = full.rsplit(".", 2)[-2] if full.count(".") >= 2 else ""
+    return (full.endswith(dotted) or dotted.endswith(full)
+            or full.rsplit(".", 1)[-1].split("[")[0] == rest.split("[")[0] and cls == dotted.rsplit(".", 2)[-2])
 
 
 def missing_nodeids(plan, junit_path):
@@ -335,9 +345,8 @@ def missing_nodeids(plan, junit_path):
     miss = []
     for c in expand(plan):
         for nid in c.get("unit") or [] if c.get("kind") == "unit" else []:
-            path, _, rest = nid.partition("::")
-            dotted = path[:-3].replace("/", ".") + "." + rest.replace("::", ".")
-            if not any(k.endswith(dotted) or dotted.endswith(k) for k in got):
+            dotted, rest = _nid_dotted(nid)
+            if not any(_nid_match(k, dotted, rest) for k in got):
                 miss.append(f"{c['cid']}: {nid}")
     return miss
 
