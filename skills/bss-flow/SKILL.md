@@ -2,7 +2,7 @@
 name: bss-flow
 description: >
   Luồng chuẩn từ dấu hiệu lỗi đến MR đã có tài liệu cho BSS portal — observability → định vị code →
-  verify → test matrix + TDD → fix → MR → wiki/BDR/KB → xác minh sau deploy → test staging → push
+  verify → test matrix + TDD → fix (kèm validate vào/ra RFC-0008 §13) → MR → wiki/BDR/KB → xác minh sau deploy → test staging → push
   test case/cycle Zephyr. Dùng khi user đưa một trace SigNoz, một issue
   Sentry, một ticket ISD, một alert, hoặc chỉ mô tả triệu chứng ("VM không có SG", "API trả 500",
   "khách báo mất firewall rule") và muốn đi tới tận cùng chứ không chỉ đọc log. Cũng dùng khi user nói
@@ -23,7 +23,8 @@ Bỏ gate là lặp lại đúng lỗi cũ.
 ```
   ISD ticket ─┐
   Sentry     ─┼─► 1.CHỨNG CỨ ─► 2.ĐỊNH VỊ ─► 3.TRACE ─► 4.GATE A–D ─► 5.TEST MATRIX → TDD
-  SigNoz     ─┤                    ▲                                          │  (testplan.yaml)
+  SigNoz     ─┤                    ▲                                          │  + Gate V validate
+             │                    │                                          │  (testplan.yaml)
   Alert/mô tả ┘                    └──── chưa đủ bằng chứng thì quay lại ─────┤
                                                                              ▼
         8.TÀI LIỆU ◄─ 7.TICKET + MR + DESCRIPTION ◄─ 6.LINT + TEST + ĐÚNG BRANCH ◄────┘
@@ -161,6 +162,7 @@ dựng test matrix theo `references/test-design.md`.
 1. **Rút điều kiện** từ diff (mỗi nhánh/filter mới là 1 điều kiện), từ input thật của bug, và
    checklist cloud (platform, sở hữu/VPC khác/đã xoá, trạng thái transient, async/retry, lặp lại,
    giới hạn, quyền, consumer khác). Ghi kỹ thuật tìm ra nó (EP/BVA/decision table/state transition).
+   Mục validate nào áp ở Gate V thì thêm điều kiện G1–G4 + replay payload thật vào matrix.
 2. **Đối chiếu test có sẵn** trước khi viết: điều kiện đã có test → ghi tên vào matrix, không viết
    thêm; chỉ khác input → thêm dòng `parametrize` vào test cũ. Test không trỏ tới điều kiện nào là thừa.
 3. **Red đúng lý do** → **green tối thiểu**.
@@ -175,6 +177,24 @@ boundary bằng shape trả về thật **của từng platform**; một test m�
 
 **Gate G — test đủ:** mọi điều kiện có test/case; coverage dòng đổi đạt ngưỡng gate của repo
 (`diff-cover`); bước bỏ-fix đã chạy.
+
+**Gate V — validate vào/ra (RFC-0008 §13), làm cùng lúc với fix, không phải soát sau.**
+Đọc `references/api-validation.md` rồi:
+
+0. Xác định **kiểu đang chiếm đa số trong module** (pydantic / webargs / dataclass + `validate()`)
+   và theo kiểu đó — không ép pydantic cả repo, không dựng lớp mới; lớp validate phải tự chạy
+   (dataclass gọi `validate()` trong `__post_init__`). Module chia đôi → hỏi user.
+1. Route/task **mới** → làm đủ A–G (input, phân quyền theo tài nguyên, ghi DB, gọi ra ngoài,
+   output, Celery); họ Blueprint theo mẫu !8021.
+2. Route **cũ** → chỉ đường code MR chạm tới, chỉ mục mức Bắt buộc / Dòng mình sửa. Mục "MR siết
+   riêng" (max_length, forbid, enum, trần page_size, output model, shape lỗi) **không** làm kèm fix:
+   ghi vào "Chưa siết" của MR, làm MR riêng theo §5 của file đó (đối chiếu consumer → shadow → bật).
+3. **Ngân sách:** phần validate không lớn hơn phần fix, không chạm thêm file ngoài file fix (trừ
+   `schemas.py` + test), không sửa hàm dùng chung. Vượt → dừng, hỏi user tách MR.
+4. Route cũ đổi input: test **replay 5–20 `request_body` thật** từ SigNoz (cả OSP + VMW) phải pass.
+
+Mục đích là áp dần qua từng MR bình thường mà không làm vỡ client đang chạy — siết nhầm một route
+có Terraform/FKE gọi là lỗi của mình dù code cũ của họ gửi thừa field.
 
 Khi viết code:
 
@@ -290,6 +310,7 @@ zpush.py apply testplan.yaml --junit junit.xml --result out/result.json
 [ ] Red đúng lý do → green; bỏ fix chạy lại thì test reject đỏ (có log)
 [ ] Gate F: assert kết quả quan sát được, mock boundary đúng shape từng platform
 [ ] Gate G: diff-cover đạt ngưỡng, `zpush.py validate` không còn FAIL
+[ ] Gate V: theo kiểu đa số của module, lớp validate tự chạy; route mới đủ A–G; route cũ chỉ BB/DS trên đường code chạm tới, SR ghi "Chưa siết"; replay payload thật pass
 [ ] Bám scope, comment tối đa 1 dòng
 [ ] black 22.3.0 + flake8 3.9.2 + pytest (FE: NODE_ENV=test)
 [ ] git branch --show-current trước khi commit
@@ -315,3 +336,4 @@ zpush.py apply testplan.yaml --junit junit.xml --result out/result.json
 | Test mock luôn hàm đang test | Xanh cả khi bỏ fix → không chứng minh gì |
 | Test UI bấm Update khi form Edit chưa nạp đủ rule cũ | Một lần Update xoá sạch rule của SG |
 | Tạo test case/cycle bằng script dùng một lần | Chạy lại sinh case trùng; mỗi lần sửa code phải dọn tay |
+| Siết validate (forbid, max_length, đổi shape lỗi) kèm luôn trong MR fix | Client đang gửi thừa field / chuỗi dài bị 400; FE đọc shape lỗi cũ vỡ; rollback kéo theo cả fix |
