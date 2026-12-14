@@ -14,12 +14,13 @@ SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE_DIR = os.path.join(SKILL_DIR, ".cache")
 PROJ_CACHE = os.path.join(CACHE_DIR, "projects.json")
 PROJ_TTL = 24 * 3600
+# Nằm ngoài thư mục skill để update plugin (thay cache) không xoá token.
+ENV_FILE = next((p for p in (os.path.expanduser("~/.config/claude-skills/watcher/.env"), os.path.join(SKILL_DIR, ".env")) if os.path.exists(p)), None)
 
 
 def load_env():
-    path = os.path.join(SKILL_DIR, ".env")
-    if os.path.exists(path):
-        for line in open(path):
+    if ENV_FILE:
+        for line in open(ENV_FILE):
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
@@ -450,7 +451,7 @@ def main():
     a = p.parse_args()
     if not TOKEN or not os.environ.get("WATCHER_URL"):
         raise SystemExit(
-            "Thiếu WATCHER_URL/WATCHER_TOKEN — copy .env.example sang %s/.env rồi điền"
+            "Thiếu WATCHER_URL/WATCHER_TOKEN — copy %s/.env.example sang ~/.config/claude-skills/watcher/.env rồi điền"
             % SKILL_DIR
         )
     a.func(a)

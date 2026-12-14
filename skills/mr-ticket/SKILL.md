@@ -36,7 +36,7 @@ Script `scripts/mrt.py` (stdlib + PyYAML). Credential ở `.env` cạnh SKILL.md
 ## 1. Tìm
 
 ```bash
-M=~/.claude/skills/mr-ticket/scripts/mrt.py
+M=${CLAUDE_SKILL_DIR}/scripts/mrt.py
 python3 $M find --mr 'group/project!123' --keywords "port profile|security group rule" [--testplan testplan.yaml]
 python3 $M find --target master --keywords "..."      # chưa có MR: đọc branch + commit từ merge-base
 ```

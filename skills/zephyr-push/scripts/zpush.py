@@ -17,6 +17,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
+# Nằm ngoài thư mục skill để update plugin (thay cache) không xoá token.
+ENV_FILE = next((f for f in (Path.home() / ".config/claude-skills/zephyr-push/.env", SKILL_DIR / ".env") if f.exists()), Path.home() / ".config/claude-skills/zephyr-push/.env")
 ATM = "/rest/atm/1.0"
 TECHNIQUES = {"EP", "BVA", "decision-table", "state-transition", "error-guessing", "use-case", "regression"}
 TYPES = {"positive", "negative", "security", "regression", "boundary"}
@@ -26,7 +28,7 @@ VAGUE = re.compile(r"^\s*(ok|thành công|đúng|như mong đợi|hoạt động
 
 def load_env():
     env = {}
-    f = SKILL_DIR / ".env"
+    f = ENV_FILE
     if f.exists():
         for line in f.read_text().splitlines():
             line = line.strip()
@@ -41,7 +43,7 @@ class Jira:
     def __init__(self, env):
         missing = [k for k in ("JIRA_URL", "JIRA_USERNAME", "JIRA_API_TOKEN") if not env.get(k)]
         if missing:
-            sys.exit(f"Thiếu {', '.join(missing)} trong {SKILL_DIR / '.env'} hoặc biến môi trường")
+            sys.exit(f"Thiếu {', '.join(missing)} trong {ENV_FILE} hoặc biến môi trường")
         self.base = env["JIRA_URL"].rstrip("/")
         cred = f"{env['JIRA_USERNAME']}:{env['JIRA_API_TOKEN']}".encode()
         self.auth = "Basic " + base64.b64encode(cred).decode()

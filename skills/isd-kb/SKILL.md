@@ -9,11 +9,11 @@ allowed-tools: Bash(python3 *), Read, Write, Edit
 Một lệnh cho cả luồng: đọc ticket → viết KB → gắn KB vào ticket → chuyển trạng thái.
 
 ```bash
-K=~/.claude/skills/isd-kb/scripts/isd_kb.py
+K=${CLAUDE_SKILL_DIR}/scripts/isd_kb.py
 python3 $K --help
 ```
 
-Config (token ISD + creds wiki + space/parent/group mặc định) ở `~/.claude/skills/isd-kb/.env` (chmod 600). **Không in token ra output.**
+Config (token ISD + creds wiki + space/parent/group mặc định) ở `~/.config/claude-skills/isd-kb/.env` (bản cũ trong thư mục skill vẫn đọc được) (chmod 600). **Không in token ra output.**
 
 ## Lệnh
 

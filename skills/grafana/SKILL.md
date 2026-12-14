@@ -9,12 +9,12 @@ allowed-tools: Bash(python3 *), Bash(curl *), Read, Write
 Grafana 10.4.19, org `BSS-MONITORING`, base URL **có prefix path**:
 `$GRAFANA_URL`. Bỏ prefix là 502 (openresty), không phải 404 — đừng đọc nhầm thành sập.
 
-Token service-account nằm ở `~/.claude/skills/grafana/.env` (chmod 600). **Không in token ra output, không paste sang file khác, không commit.**
+Token service-account nằm ở `~/.config/claude-skills/grafana/.env` (bản cũ trong thư mục skill vẫn đọc được) (chmod 600). **Không in token ra output, không paste sang file khác, không commit.**
 
 ## Công cụ
 
 ```bash
-G=~/.claude/skills/grafana/scripts/gf.py
+G=${CLAUDE_SKILL_DIR}/scripts/gf.py
 python3 $G --help
 ```
 

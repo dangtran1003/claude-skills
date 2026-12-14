@@ -5,6 +5,26 @@ Bộ skill Claude Code dùng cho việc phát triển BSS portal — từ lúc t
 
 ## Cài
 
+### Cách 1 — plugin (khuyên dùng, có cập nhật tự động)
+
+Trong Claude Code:
+
+```
+/plugin marketplace add dangtran1003/claude-skills
+/plugin install bss-flow@dangtran1003-claude-skills
+/plugin install watcher@dangtran1003-claude-skills     # mỗi skill là một plugin, cài cái cần
+```
+
+Cập nhật:
+- **Tự động**: `/plugin` → Marketplaces → `dangtran1003-claude-skills` → bật auto-update (marketplace
+  ngoài Anthropic mặc định tắt). Bật rồi thì mỗi lần mở Claude Code tự kéo bản mới.
+- **Tay**: `claude plugin marketplace update dangtran1003-claude-skills` rồi
+  `claude plugin update <skill>@dangtran1003-claude-skills`, mở lại phiên.
+
+Không đặt `version` nên mỗi commit lên `main` là một bản mới.
+
+### Cách 2 — symlink (để sửa skill)
+
 ```bash
 git clone https://github.com/dangtran1003/claude-skills.git
 cd claude-skills
@@ -12,16 +32,28 @@ cd claude-skills
 ./install.sh bss-flow watcher   # hoặc chỉ vài cái
 ```
 
-Symlink nên `git pull` là có bản mới, không phải cài lại. Muốn copy hẳn thì `COPY=1 ./install.sh`.
+Symlink nên `git pull` là có bản mới. Muốn copy hẳn thì `COPY=1 ./install.sh`. Đã cài plugin thì
+đừng symlink cùng skill đó (trùng tên).
 
-Skill nào cần credential sẽ có `.env.example` — copy sang `.env` rồi điền token **của bạn**:
+### Credential
+
+Skill nào cần credential sẽ có `.env.example`. Điền vào `~/.config/claude-skills/<skill>/.env` —
+**ngoài** thư mục skill, vì update plugin thay cả thư mục (`.env` để trong đó sẽ mất):
 
 ```bash
-cp skills/watcher/.env.example skills/watcher/.env
-$EDITOR skills/watcher/.env
+mkdir -p ~/.config/claude-skills/watcher
+cp skills/watcher/.env.example ~/.config/claude-skills/watcher/.env   # cài plugin: lấy file mẫu trên GitHub
+chmod 600 ~/.config/claude-skills/watcher/.env && $EDITOR ~/.config/claude-skills/watcher/.env
 ```
 
-`.env` đã bị `.gitignore` chặn. Đừng commit.
+Bản cũ `skills/<skill>/.env` (cài symlink) vẫn được đọc nếu chưa có file trong `~/.config`. Đừng commit `.env`.
+
+### Thêm skill mới
+
+Thêm một mục vào `.claude-plugin/marketplace.json` (`name`, `source: ./skills/<tên>`, `description`)
+rồi `claude plugin validate .`. Script trong skill đọc credential theo thứ tự
+`~/.config/claude-skills/<tên>/.env` → `.env` cạnh SKILL.md; SKILL.md gọi script qua
+`${CLAUDE_SKILL_DIR}/scripts/...`, không ghi cứng `~/.claude/skills/...`.
 
 ## Luồng chính
 

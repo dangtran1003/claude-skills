@@ -18,13 +18,13 @@ testplan.yaml ──► validate (rubric) ──► plan (dry-run, so với Zeph
   + result.json + evidence/ (staging)    cycle: CREATE Round n / REUSE           cycle + ảnh
 ```
 
-Script: `scripts/zpush.py` (chỉ stdlib + PyYAML). Credential trong `.env` cạnh SKILL.md
+Script: `scripts/zpush.py` (chỉ stdlib + PyYAML). Credential trong `~/.config/claude-skills/zephyr-push/.env` (bản cũ `.env` cạnh SKILL.md vẫn đọc được)
 (xem `.env.example`) hoặc biến môi trường.
 
 ## Lệnh
 
 ```bash
-Z=~/.claude/skills/zephyr-push/scripts/zpush.py
+Z=${CLAUDE_SKILL_DIR}/scripts/zpush.py
 python3 $Z validate testplan.yaml                       # rubric + ma trận điều kiện → case, không gọi mạng
 python3 $Z plan testplan.yaml --junit junit.xml --result e2e-out/result.json   # dry-run toàn bộ
 python3 $Z apply testplan.yaml --junit junit.xml --result e2e-out/result.json  # đẩy thật

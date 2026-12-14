@@ -5,7 +5,7 @@ Base: `$WATCHER_URL/api/0` · Org: `sentry` · Header: `Authorization: Bearer $W
 Chỉ dùng file này khi `scripts/watcher.py` không phủ được nhu cầu.
 
 ```bash
-set -a; . ~/.claude/skills/watcher/.env; set +a
+set -a; . ~/.config/claude-skills/watcher/.env 2>/dev/null || . ~/.claude/skills/watcher/.env; set +a
 B=$WATCHER_URL/api/0
 curl -s -G -H "Authorization: Bearer $WATCHER_TOKEN" "$B/..." --data-urlencode "k=v"
 ```

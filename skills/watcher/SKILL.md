@@ -15,11 +15,11 @@ allowed-tools: Bash(python3 *), Bash(curl *), Read, Write
 Mọi thứ đi qua 1 script, stdlib Python, không cần cài gì:
 
 ```bash
-W=~/.claude/skills/watcher/scripts/watcher.py
+W=${CLAUDE_SKILL_DIR}/scripts/watcher.py
 python3 $W --help
 ```
 
-Config (URL/org/token) nằm ở `~/.claude/skills/watcher/.env` (chmod 600). **Không in token ra output, không paste token vào file khác, không commit.**
+Config (URL/org/token) nằm ở `~/.config/claude-skills/watcher/.env` (bản cũ trong thư mục skill vẫn đọc được) (chmod 600). **Không in token ra output, không paste token vào file khác, không commit.**
 
 ## Tham số chung
 

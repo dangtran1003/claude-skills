@@ -1,0 +1,104 @@
+{
+  "name": "dangtran1003-claude-skills",
+  "owner": {
+    "name": "dangtran1003"
+  },
+  "description": "Skill Claude Code cho phát triển BSS portal: điều tra lỗi → fix → MR → tài liệu → test staging.",
+  "plugins": [
+    {
+      "name": "bss-flow",
+      "source": "./skills/bss-flow",
+      "description": "Luồng chuẩn từ dấu hiệu lỗi đến MR đã có tài liệu cho BSS portal — observability → định vị code → verify → test matrix + TDD → fix (kèm validate vào/ra RFC-0008 §13) → MR → wiki/BDR/KB → xác minh sau deploy → test staging → push test cas…"
+    },
+    {
+      "name": "codebase-doc",
+      "source": "./skills/codebase-doc",
+      "description": "Kiến trúc tài liệu cho codebase, chạy 2 phase độc lập."
+    },
+    {
+      "name": "docsmith-v2",
+      "source": "./skills/docsmith-v2",
+      "description": "Build documentation from filled markdown intake forms."
+    },
+    {
+      "name": "generate-short-video",
+      "source": "./skills/generate-short-video",
+      "description": "Generate short Vietnamese-narrated UI walkthrough videos (≈40s .mp4 + .vtt) for BA feature docs."
+    },
+    {
+      "name": "grafana",
+      "source": "./skills/grafana",
+      "description": "Đọc Grafana fmon BSS ($GRAFANA_URL) — dashboard, panel query, PromQL, LogQL (Loki), alert rule đang firing."
+    },
+    {
+      "name": "isd-kb",
+      "source": "./skills/isd-kb",
+      "description": "Từ 1 ticket ISD ($ISD_URL) viết trang KB trên $WIKI_URL, gắn link KB vào ticket rồi đẩy ticket qua Resolve → KB Update → W/A for KB → W/A FOR CLOSE."
+    },
+    {
+      "name": "issue-discovery-report",
+      "source": "./skills/issue-discovery-report",
+      "description": "Tạo tài liệu Issue Discovery Report (.docx) khi phát hiện bug, missing case, hoặc vấn đề nằm ngoài scope trong quá trình phát triển phần mềm."
+    },
+    {
+      "name": "mr-description",
+      "source": "./skills/mr-description",
+      "description": "Use when the user asks to write/update a GitLab MR description (\"update description MR\", \"sửa description giống MR !5849\", \"viết mô tả MR\")."
+    },
+    {
+      "name": "mr-review-doc",
+      "source": "./skills/mr-review-doc",
+      "description": "Use when the user asks to create/update a reviewer-facing Confluence page on $WIKI_URL — an MR/PR review doc, OR a bug/security/analysis report wiki page (\"tài liệu review\", \"trang wiki cho MR\", \"tạo report wiki\", \"page wiki báo cáo lỗi/…"
+    },
+    {
+      "name": "mr-ticket",
+      "source": "./skills/mr-ticket",
+      "description": "Trước khi tạo/merge MR: tìm xem thay đổi đã có ticket Jira chưa (key trong MR/branch/commit, ticket servicedesk nguồn, ticket trùng nội dung), hỏi user dùng lại hay tạo mới, soạn Bug theo mẫu chuẩn (Triệu chứng / Vị trí code / Nguyên nhâ…"
+    },
+    {
+      "name": "review-pr",
+      "source": "./skills/review-pr",
+      "description": "Generate an HTML review page with C4 architecture diagrams and code walkthrough for the current git changes"
+    },
+    {
+      "name": "signoz-monthly",
+      "source": "./skills/signoz-monthly",
+      "description": "Run monthly deep audit for BSS portal — full BDR refresh, update Confluence pages, identify new bottlenecks, close/update existing BDRs."
+    },
+    {
+      "name": "signoz-trace",
+      "source": "./skills/signoz-trace",
+      "description": "Analyze a SigNoz trace by trace ID (full or partial)."
+    },
+    {
+      "name": "signoz-weekly",
+      "source": "./skills/signoz-weekly",
+      "description": "Run weekly SignOz + code pattern scan for BSS portal IaaS modules."
+    },
+    {
+      "name": "stg-e2e",
+      "source": "./skills/stg-e2e",
+      "description": "Dựng và chạy test E2E (API + UI) trên môi trường staging cloud từ testplan.yaml, mỗi step ghi lại request/response thật, trace id, ảnh UI, rồi sinh result.json + evidence/ để /zephyr-push đẩy lên test cycle."
+    },
+    {
+      "name": "teams-token",
+      "source": "./skills/teams-token",
+      "description": "Lấy access token Microsoft 365 (Graph, Teams chat, Outlook, SharePoint…) từ phiên Teams web của chính bạn, không cần app registration hay admin consent: đăng nhập 1 lần qua cửa sổ Chromium, token tự làm mới headless."
+    },
+    {
+      "name": "verify-feature-code",
+      "source": "./skills/verify-feature-code",
+      "description": "Verify a BA feature folder against actual code in one or more indexed repos; produce a gap report and persist it as a dated markdown file in the feature's verifications/ subfolder."
+    },
+    {
+      "name": "watcher",
+      "source": "./skills/watcher",
+      "description": "Check bug và lấy báo cáo lỗi từ Sentry $WATCHER_URL (self-hosted, org \"sentry\", 100 project)."
+    },
+    {
+      "name": "zephyr-push",
+      "source": "./skills/zephyr-push",
+      "description": "Đẩy test case + test cycle lên Zephyr Scale (Jira Server/DC, rest/atm/1.0) từ một file testplan.yaml, kèm kết quả unit (junit.xml) và kết quả chạy staging (result.json của /stg-e2e) có ảnh bằng chứng."
+    }
+  ]
+}

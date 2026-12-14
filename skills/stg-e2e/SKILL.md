@@ -36,7 +36,7 @@ testplan.yaml ─► viết test pytest (1 hàm = 1 case × 1 platform)
 ## Cài một lần
 
 ```bash
-cp ~/.claude/skills/stg-e2e/.env.example ~/.claude/skills/stg-e2e/.env   # điền giá trị
+mkdir -p ~/.config/claude-skills/stg-e2e && cp "${CLAUDE_SKILL_DIR}/.env.example" ~/.config/claude-skills/stg-e2e/.env   # điền giá trị
 pip install pytest pytest-playwright pyyaml && playwright install chromium
 ```
 
@@ -53,10 +53,10 @@ Thư mục làm việc cho mỗi thay đổi (giữ lâu dài, không để tron
 Chạy:
 
 ```bash
-set -a; . ~/.claude/skills/stg-e2e/.env; set +a
+set -a; . ~/.config/claude-skills/stg-e2e/.env 2>/dev/null || . "${CLAUDE_SKILL_DIR}/.env"; set +a
 export E2E_COMMIT=<commit đang chạy trên staging>     # bắt buộc, xem Gate 1
-PYTHONPATH=~/.claude/skills/stg-e2e/scripts pytest -q --e2e-out out
-python3 ~/.claude/skills/stg-e2e/scripts/render_evidence.py out
+PYTHONPATH=${CLAUDE_SKILL_DIR}/scripts pytest -q --e2e-out out
+python3 ${CLAUDE_SKILL_DIR}/scripts/render_evidence.py out
 ```
 
 ## Viết test

@@ -14,7 +14,7 @@ Credentials live in `.env` next to this file (copy from `.env.example`, never co
 Load them before the first curl:
 
 ```bash
-set -a; . "$(dirname "$0")/.env" 2>/dev/null || . ~/.claude/skills/signoz-trace/.env; set +a
+set -a; . ~/.config/claude-skills/signoz-trace/.env 2>/dev/null || . "${CLAUDE_SKILL_DIR}/.env"; set +a
 ```
 
 - **SigNoz URL**: `$SIGNOZ_URL` (prod default `$SIGNOZ_URL`)

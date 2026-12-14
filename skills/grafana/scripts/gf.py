@@ -8,7 +8,10 @@ import time
 import urllib.parse
 import urllib.request
 
-ENV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+# Nằm ngoài thư mục skill để update plugin (thay cache) không xoá token.
+_LEGACY_ENV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
+_CONF_ENV = os.path.expanduser("~/.config/claude-skills/grafana/.env")
+ENV = _CONF_ENV if os.path.exists(_CONF_ENV) or not os.path.exists(_LEGACY_ENV) else _LEGACY_ENV
 
 
 def cfg():
